@@ -83,6 +83,17 @@
   .cikti .satir { display:flex; gap:8px; margin-top:8px; }
   .cikti .satir a { flex:1; text-align:center; text-decoration:none; padding:13px; border-radius:12px; background:var(--koyu); color:#fff; font-weight:900; font-size:14px; }
   .cikti .satir a.ikincil { background:#fff; color:var(--koyu); border:2px solid var(--koyu); }
+  .kaydet { position:relative; overflow:hidden; width:100%; margin-top:10px; padding:16px; border:0; border-radius:14px; background:var(--koyu); color:#fff; font:900 16px Montserrat; }
+  .kaydet .dolum { position:absolute; left:0; top:0; bottom:0; width:0; background:#3a3a3a; transition:width .2s; }
+  .kaydet .yazi { position:relative; }
+  .kaydet.tamam { background:var(--yesil); }
+  .kaydet:disabled { opacity:1; }
+  .oynat { position:relative; width:100%; aspect-ratio:9/16; border-radius:14px; overflow:hidden; background:#000; }
+  .oynat img, .oynat video { width:100%; height:100%; object-fit:cover; display:block; }
+  .oynat span { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:76px; height:76px; border-radius:38px; background:rgba(0,0,0,.6); color:#fff; font-size:30px; display:flex; align-items:center; justify-content:center; padding-left:5px; }
+  .kareler { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; }
+  .kareler img { width:100%; aspect-ratio:9/16; object-fit:cover; border-radius:8px; background:var(--kenar); }
+  .uyari-ince { background:#fff3c4; color:#7a5b00; font-weight:800; font-size:13px; padding:10px 12px; border-radius:12px; margin-top:12px; }
   .gizli { display:none !important; }
   .giris { min-height:70vh; display:flex; flex-direction:column; justify-content:center; }
   .pin { letter-spacing:14px; text-align:center; font-size:30px !important; }
@@ -190,6 +201,7 @@
       <div id="yoneticiKap" class="gizli" style="margin-top:10px">
         <label class="secenek" id="hepsiSecenek"><span class="kutu"></span><span><b>Herkesin işlerini göster</b></span></label>
       </div>
+      <div id="baglantiUyari" class="uyari-ince gizli"></div>
       <div id="isListe"></div>
     </div>
   </section>
@@ -219,6 +231,7 @@ const RENKLER = {sarı: '#FFD400', pembe: '#FF4FA3', kırmızı: '#E5232F', alt�
 
 // ------------------------------------------------------------------ durum
 const $ = (id) => document.getElementById(id);
+const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 let pin = localStorage.getItem('kokos_pin') || '';
 let ben = null;
 let videolar = [];       // {file, url}
@@ -231,11 +244,33 @@ const ayar = Object.assign({
   ciktilar: ['net'], muzik: '1', tema: 'beyaz', renk: 'sarı',
 }, kayitli);
 
-async function api(islem, veri = {}) {
-  const r = await fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({islem, pin, ...veri})});
-  const j = await r.json();
-  if (!j.ok) throw new Error(j.hata || 'Bir sorun oldu');
-  return j;
+/** Teknik / İngilizce hata metinlerini anlaşılır Türkçeye çevirir. */
+function anlasilir(m) {
+  m = String(m || '');
+  if (/failed to fetch|load failed|networkerror|network request failed|internet/i.test(m)) return 'İnternet bağlantısı yok ya da zayıf. Birazdan kendiliğinden tekrar denenecek.';
+  if (/unexpected token|json|<!doctype|is not valid/i.test(m)) return 'Sunucu şu an meşgul. Birkaç saniye sonra tekrar denenecek.';
+  if (/kilit|lock|timed out|zaman aşımı|too many times|service invoked/i.test(m)) return 'Sistem şu an yoğun. Birkaç saniye sonra tekrar denenecek.';
+  return m || 'Bir sorun oldu';
+}
+// sunucu kaynaklı gerçek hatalar (PIN yanlış, fiyat gerekli…) tekrar denenmez
+const KALICI = /PIN|gerekli|seç|bulunamadı|uygun değil|geçersiz|yanlış deneme/;
+
+async function api(islem, veri = {}, deneme = 3) {
+  let son;
+  for (let i = 0; i < deneme; i++) {
+    try {
+      const r = await fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({islem, pin, ...veri})});
+      const j = JSON.parse(await r.text());
+      if (j.ok) return j;
+      son = new Error(j.hata || 'Bir sorun oldu');
+      if (KALICI.test(son.message)) throw son;
+    } catch (e) {
+      if (KALICI.test(e.message)) throw e;
+      son = e;
+    }
+    await bekle(1200 * (i + 1));
+  }
+  throw new Error(anlasilir(son && son.message));
 }
 
 // ------------------------------------------------------------------ giriş
@@ -252,7 +287,7 @@ async function giris() {
     pcGoster(j.bilgisayar);
     kur();
   } catch (e) {
-    localStorage.removeItem('kokos_pin');
+    if (/PIN|yanlış deneme/.test(e.message)) localStorage.removeItem('kokos_pin'); // internet kopunca çıkış yaptırma
     $('girisHata').textContent = e.message;
     $('girisHata').classList.remove('gizli');
   }
@@ -492,7 +527,6 @@ const PARCA = 8 * 1024 * 1024;       // doğrudan Drive'a: 8 MB parçalar (256 K
 const YEDEK_PARCA = 4 * 1024 * 1024; // yedek yol (Apps Script üzerinden)
 let dogrudan = true;
 
-const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 const b64 = (blob) => new Promise((ok, red) => {
   const fr = new FileReader();
   fr.onload = () => ok(String(fr.result).split(',')[1]);
@@ -607,22 +641,178 @@ $('hepsiSecenek').onclick = () => {
   islerYukle();
 };
 
+let sonImza = '';
+const kartlar = new Map(); // isId -> {imza, el}
+let islerYukleniyor = false;
+const isGorunur = () => !$('isler').classList.contains('gizli') && document.visibilityState === 'visible';
+
 async function islerYukle() {
   clearTimeout(islerZaman);
+  if (islerYukleniyor) return;
+  islerYukleniyor = true;
   const k = $('isListe');
+  if (!k.children.length) k.innerHTML = '<div class="bos">Yükleniyor…</div>';
+  let bekleyen = false;
   try {
     const j = await api('islerim', {hepsi: hepsiniGoster});
     pcGoster(j.bilgisayar);
-    if (!j.isler.length) { k.innerHTML = '<div class="bos">Henüz edit yok.</div>'; }
+    $('baglantiUyari').classList.add('gizli');
+    // yalnız değişen kartı yeniden çiz: oynayan video / süren kaydetme bozulmasın
+    sonImza = 'var';
+    if (!j.isler.length) { k.innerHTML = '<div class="bos">Henüz edit yok.</div>'; kartlar.clear(); }
     else {
-      k.innerHTML = '';
-      j.isler.forEach((is) => k.appendChild(isKarti(is, j.bilgisayar)));
+      const yeni = new Map();
+      j.isler.forEach((is) => {
+        const imza = JSON.stringify([is, j.bilgisayar.acik, hepsiniGoster]);
+        const eski = kartlar.get(is.isId);
+        yeni.set(is.isId, eski && eski.imza === imza ? eski : {imza, el: isKarti(is, j.bilgisayar)});
+      });
+      [...k.children].forEach((c) => { if (![...yeni.values()].some((x) => x.el === c)) c.remove(); });
+      [...yeni.values()].forEach((x, i) => { if (k.children[i] !== x.el) k.insertBefore(x.el, k.children[i] || null); });
+      kartlar.clear();
+      yeni.forEach((v, id) => kartlar.set(id, v));
     }
-    if (j.isler.some((x) => x.durum === 'Sırada' || x.durum === 'Editleniyor')) islerZaman = setTimeout(islerYukle, 15000);
+    bekleyen = j.isler.some((x) => x.durum === 'Sırada' || x.durum === 'Editleniyor');
   } catch (e) {
-    k.innerHTML = `<div class="hata-kutu">${e.message}</div>`;
-    islerZaman = setTimeout(islerYukle, 30000);
+    // eski liste ekranda kalır; yalnız küçük bir uyarı gösterilir
+    $('baglantiUyari').textContent = e.message;
+    $('baglantiUyari').classList.remove('gizli');
+    if (!sonImza) k.innerHTML = '';
+    bekleyen = true;
+  } finally {
+    islerYukleniyor = false;
   }
+  // edit sürerken 5 sn'de bir bak: biten çıktı hemen görünsün
+  if (bekleyen && isGorunur()) islerZaman = setTimeout(islerYukle, 5000);
+}
+
+// telefon kilitlenip açılınca / uygulamaya geri dönülünce beklemeden hemen yenile
+document.addEventListener('visibilitychange', () => { if (isGorunur()) islerYukle(); });
+window.addEventListener('focus', () => { if (isGorunur()) islerYukle(); });
+window.addEventListener('online', () => { if (isGorunur()) islerYukle(); });
+
+// ------------------------------------------------------------------ galeriye kaydetme
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const dosyaAdresi = (id) => `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
+const kucukResim = (id, w = 600) => `https://drive.google.com/thumbnail?id=${id}&sz=w${w}`;
+
+/** Dosyayı ilerlemeyle indirir (Drive'ın bu adresi tarayıcıdan doğrudan okumaya izin veriyor). */
+async function dosyaCek(id, ad, tip, ilerle) {
+  for (let deneme = 0; ; deneme++) {
+    try {
+      const r = await fetch(dosyaAdresi(id));
+      if (!r.ok) throw new Error('durum ' + r.status);
+      const toplam = Number(r.headers.get('Content-Length')) || 0;
+      const okuyucu = r.body.getReader();
+      const parcalar = [];
+      let alinan = 0;
+      for (;;) {
+        const {done, value} = await okuyucu.read();
+        if (done) break;
+        parcalar.push(value);
+        alinan += value.length;
+        if (toplam) ilerle(alinan / toplam);
+      }
+      return new File(parcalar, ad, {type: tip});
+    } catch (e) {
+      if (deneme >= 2) throw new Error('İndirilemedi: internet bağlantısını kontrol edip tekrar dene.');
+      await bekle(1500 * (deneme + 1));
+    }
+  }
+}
+
+/** iPhone: paylaşım ekranı açılır → "Videoyu Kaydet" / "Görselleri Kaydet" (Fotoğraflar'a gider).
+ *  Android: dosyalar doğrudan iner; Galeri / Google Foto "İndirilenler"de gösterir. */
+async function galeriyeVer(dosyalar) {
+  if (IOS && navigator.canShare && navigator.canShare({files: dosyalar})) {
+    await navigator.share({files: dosyalar});
+    return 'paylasim';
+  }
+  for (const f of dosyalar) {
+    const url = URL.createObjectURL(f);
+    const a = document.createElement('a');
+    a.href = url; a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    await bekle(400); // tarayıcı art arda inişleri yutmasın
+  }
+  return 'indirme';
+}
+
+/** Tek düğme: dosya(lar)ı indirir, galeriye verir. iPhone tek dokunuşa izin vermezse düğme "Kaydet"e döner. */
+function kaydetDugmesi(etiket, liste) {
+  const d = document.createElement('button');
+  d.className = 'kaydet';
+  d.innerHTML = `<span class="dolum"></span><span class="yazi">${etiket}</span>`;
+  const yazi = d.querySelector('.yazi');
+  const dolum = d.querySelector('.dolum');
+  let hazir = null;
+  const bitti = (tur) => {
+    yazi.textContent = tur === 'paylasim' ? '✓ Kaydedildi' : '✓ İndirildi — Galeride';
+    d.classList.add('tamam');
+    setTimeout(() => { yazi.textContent = etiket; d.classList.remove('tamam'); dolum.style.width = '0'; }, 6000);
+  };
+  d.onclick = async () => {
+    if (d.disabled) return;
+    try {
+      if (hazir) { bitti(await galeriyeVer(hazir)); return; }
+      d.disabled = true;
+      const oran = liste.map(() => 0);
+      const goster = () => {
+        const o = oran.reduce((s, x) => s + x, 0) / liste.length;
+        dolum.style.width = `${o * 100}%`;
+        yazi.textContent = `İndiriliyor… %${Math.round(o * 100)}`;
+      };
+      goster();
+      const dosyalar = new Array(liste.length);
+      let sira = 0;
+      const isci = async () => { // aynı anda en fazla 3 dosya
+        while (sira < liste.length) {
+          const i = sira++;
+          dosyalar[i] = await dosyaCek(liste[i].id, liste[i].ad, liste[i].tip, (x) => { oran[i] = x; goster(); });
+          oran[i] = 1; goster();
+        }
+      };
+      await Promise.all([isci(), isci(), isci()]);
+      hazir = dosyalar;
+      d.disabled = false;
+      try {
+        bitti(await galeriyeVer(hazir));
+      } catch (e) {
+        if (e.name === 'AbortError') { yazi.textContent = etiket; return; } // paylaşım ekranı kapatıldı
+        // iPhone uzun indirmeden sonra paylaşımı ikinci dokunuşa bırakır
+        yazi.textContent = '✓ Hazır — Galeriye kaydetmek için dokun';
+        d.classList.add('tamam');
+      }
+    } catch (e) {
+      d.disabled = false;
+      yazi.textContent = e.name === 'AbortError' ? etiket : (e.message || 'Kaydedilemedi, tekrar dokun');
+    }
+  };
+  return d;
+}
+
+function ciktiKarti(c) {
+  const d = document.createElement('div');
+  d.className = 'cikti';
+  const baslik = `<h4>${AD[c.tur] || c.ad}</h4>`;
+  if (c.tur === 'kareler' && c.ids) {
+    d.innerHTML = baslik + `<div class="kareler">${c.ids.map((id) => `<img src="${kucukResim(id, 300)}" loading="lazy" alt="" onerror="this.style.visibility='hidden'">`).join('')}</div>`;
+    d.appendChild(kaydetDugmesi(`${c.ids.length} görseli galeriye kaydet`,
+      c.ids.map((id, i) => ({id, ad: `${c.ad}_${String(i + 1).padStart(2, '0')}.jpg`, tip: 'image/jpeg'}))));
+  } else if (c.tur === 'kareler') { // eski işler: zip
+    d.innerHTML = baslik + `<div class="satir"><a href="${dosyaAdresi(c.id)}">Kareleri indir (zip)</a></div>`;
+  } else {
+    // küçük resim Drive'da birkaç dakika geç oluşabilir: yoksa siyah zemin + ▶ kalır
+    d.innerHTML = baslik + `<div class="oynat" data-id="${c.id}"><img src="${kucukResim(c.id)}" alt="" onerror="this.remove()"><span>▶</span></div>`;
+    d.querySelector('.oynat').onclick = (e) => {
+      const kap = e.currentTarget;
+      kap.innerHTML = `<video src="${dosyaAdresi(c.id)}" controls autoplay playsinline></video>`;
+      kap.onclick = null;
+    };
+    d.appendChild(kaydetDugmesi('Galeriye kaydet', [{id: c.id, ad: c.ad, tip: 'video/mp4'}]));
+  }
+  return d;
 }
 
 function isKarti(is, pc) {
@@ -638,17 +828,9 @@ function isKarti(is, pc) {
   el.innerHTML = `<div class="ust"><div><b>${a.baslik || 'Ürün'} · ${a.fiyat}₺</b>
     <small>${tarih}${hepsiniGoster ? ' · ' + is.kisi : ''} · ${a.ciktilar.map((c) => AD[c]).join(', ')}</small></div>
     <span class="durum ${is.durum}">${is.durum}</span></div>${alt ? `<div class="asama">${alt}</div>` : ''}`;
-  if (is.durum === 'Hazır') {
-    is.ciktilar.forEach((c) => {
-      const d = document.createElement('div');
-      d.className = 'cikti';
-      const indir = `https://drive.google.com/uc?export=download&id=${c.id}`;
-      d.innerHTML = c.tur === 'kareler'
-        ? `<h4>${AD[c.tur] || c.ad}</h4><div class="satir"><a href="${indir}">Kareleri indir (zip)</a></div>`
-        : `<h4>${AD[c.tur] || c.ad}</h4><iframe src="https://drive.google.com/file/d/${c.id}/preview" allow="autoplay" loading="lazy"></iframe>
-           <div class="satir"><a href="${indir}">İndir</a><a class="ikincil" href="https://drive.google.com/file/d/${c.id}/view" target="_blank" rel="noopener">Drive'da aç</a></div>`;
-      el.appendChild(d);
-    });
+  // hazır olan çıktılar, edit daha sürerken de görünür (biten video beklemeden indirilebilir)
+  if (is.durum === 'Hazır' || is.durum === 'Editleniyor') {
+    (is.ciktilar || []).forEach((c) => el.appendChild(ciktiKarti(c)));
   }
   if (is.durum !== 'Silindi' && is.durum !== 'Sırada') {
     const t = document.createElement('button');
