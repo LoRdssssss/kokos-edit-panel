@@ -696,51 +696,77 @@ const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform 
 const dosyaAdresi = (id) => `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
 const kucukResim = (id, w = 600) => `https://drive.google.com/thumbnail?id=${id}&sz=w${w}`;
 
-/** Dosyayı ilerlemeyle indirir (Drive'ın bu adresi tarayıcıdan doğrudan okumaya izin veriyor). */
+/** iPhone için: dosyayı Apps Script üzerinden 6 MB'lık parçalarla çeker (Drive, sayfanın dosyayı doğrudan
+ *  okumasına izin vermiyor). Aynı anda 3 parça; kopan parça yeniden denenir. */
+const INDIRME_PARCA = 6 * 1024 * 1024;
 async function dosyaCek(id, ad, tip, ilerle) {
-  for (let deneme = 0; ; deneme++) {
-    try {
-      const r = await fetch(dosyaAdresi(id));
-      if (!r.ok) throw new Error('durum ' + r.status);
-      const toplam = Number(r.headers.get('Content-Length')) || 0;
-      const okuyucu = r.body.getReader();
-      const parcalar = [];
-      let alinan = 0;
-      for (;;) {
-        const {done, value} = await okuyucu.read();
-        if (done) break;
-        parcalar.push(value);
-        alinan += value.length;
-        if (toplam) ilerle(alinan / toplam);
-      }
-      return new File(parcalar, ad, {type: tip});
-    } catch (e) {
-      if (deneme >= 2) throw new Error('İndirilemedi: internet bağlantısını kontrol edip tekrar dene.');
-      await bekle(1500 * (deneme + 1));
+  const ilk = await api('parcaIndir', {id, bas: 0, boy: INDIRME_PARCA});
+  const toplam = ilk.toplam;
+  const sayi = Math.max(1, Math.ceil(toplam / INDIRME_PARCA));
+  const parcalar = new Array(sayi);
+  const cevir = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+  parcalar[0] = cevir(ilk.veri);
+  let biten = 1;
+  ilerle(biten / sayi);
+  let sira = 1;
+  const isci = async () => {
+    while (sira < sayi) {
+      const i = sira++;
+      const j = await api('parcaIndir', {id, bas: i * INDIRME_PARCA, boy: INDIRME_PARCA}, 4);
+      parcalar[i] = cevir(j.veri);
+      biten++;
+      ilerle(biten / sayi);
     }
-  }
+  };
+  await Promise.all([isci(), isci(), isci()]);
+  return new File(parcalar, ad, {type: tip});
 }
 
-/** iPhone: paylaşım ekranı açılır → "Videoyu Kaydet" / "Görselleri Kaydet" (Fotoğraflar'a gider).
- *  Android: dosyalar doğrudan iner; Galeri / Google Foto "İndirilenler"de gösterir. */
-async function galeriyeVer(dosyalar) {
-  if (IOS && navigator.canShare && navigator.canShare({files: dosyalar})) {
-    await navigator.share({files: dosyalar});
-    return 'paylasim';
-  }
-  for (const f of dosyalar) {
-    const url = URL.createObjectURL(f);
+/** Android: Drive dosyası doğrudan iner (önizleme sayfası açılmaz); Galeri / Google Foto "İndirilenler"de gösterir. */
+async function dogrudanIndir(liste) {
+  for (const x of liste) {
     const a = document.createElement('a');
-    a.href = url; a.download = f.name;
+    a.href = dosyaAdresi(x.id);
+    a.rel = 'noopener';
     document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    await bekle(400); // tarayıcı art arda inişleri yutmasın
+    await bekle(700); // tarayıcı art arda inişleri yutmasın
   }
-  return 'indirme';
 }
 
-/** Tek düğme: dosya(lar)ı indirir, galeriye verir. iPhone tek dokunuşa izin vermezse düğme "Kaydet"e döner. */
+/** iPhone: paylaşım ekranı → "Videoyu Kaydet" / "N Görseli Kaydet" (doğrudan Fotoğraflar'a). */
+async function galeriyeVer(dosyalar) {
+  await navigator.share({files: dosyalar});
+  return 'paylasim';
+}
+
+const PAYLASIM_VAR = IOS && !!navigator.canShare && (() => {
+  try { return navigator.canShare({files: [new File(['x'], 'x.jpg', {type: 'image/jpeg'})]}); } catch (e) { return false; }
+})();
+
+/** Tek düğme: dosya(lar)ı galeriye kaydeder. iPhone tek dokunuşa izin vermezse düğme "Kaydet"e döner. */
 function kaydetDugmesi(etiket, liste) {
+  if (!PAYLASIM_VAR) return androidDugmesi(etiket, liste);
+  return iosDugmesi(etiket, liste);
+}
+
+function androidDugmesi(etiket, liste) {
+  const d = document.createElement('button');
+  d.className = 'kaydet';
+  d.innerHTML = `<span class="dolum"></span><span class="yazi">${etiket}</span>`;
+  const yazi = d.querySelector('.yazi');
+  d.onclick = async () => {
+    if (d.disabled) return;
+    d.disabled = true;
+    yazi.textContent = liste.length > 1 ? `${liste.length} dosya iniyor…` : 'İniyor…';
+    await dogrudanIndir(liste);
+    yazi.textContent = '✓ İndiriliyor — bildirimden takip et, Galeri\'de görünür';
+    d.classList.add('tamam');
+    setTimeout(() => { yazi.textContent = etiket; d.classList.remove('tamam'); d.disabled = false; }, 7000);
+  };
+  return d;
+}
+
+function iosDugmesi(etiket, liste) {
   const d = document.createElement('button');
   d.className = 'kaydet';
   d.innerHTML = `<span class="dolum"></span><span class="yazi">${etiket}</span>`;
@@ -807,7 +833,8 @@ function ciktiKarti(c) {
     d.innerHTML = baslik + `<div class="oynat" data-id="${c.id}"><img src="${kucukResim(c.id)}" alt="" onerror="this.remove()"><span>▶</span></div>`;
     d.querySelector('.oynat').onclick = (e) => {
       const kap = e.currentTarget;
-      kap.innerHTML = `<video src="${dosyaAdresi(c.id)}" controls autoplay playsinline></video>`;
+      // izlemek için Drive oynatıcısı (yalnız dokununca yüklenir; sayfa hızlı açılır)
+      kap.innerHTML = `<iframe src="https://drive.google.com/file/d/${c.id}/preview" allow="autoplay" style="width:100%;height:100%;border:0"></iframe>`;
       kap.onclick = null;
     };
     d.appendChild(kaydetDugmesi('Galeriye kaydet', [{id: c.id, ad: c.ad, tip: 'video/mp4'}]));
