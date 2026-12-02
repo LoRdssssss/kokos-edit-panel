@@ -502,7 +502,10 @@ window.addEventListener('beforeunload', (e) => { if (yukleniyor) { e.preventDefa
 
 const PARCA = 8 * 1024 * 1024;       // doğrudan Drive'a: 8 MB parçalar (256 KB'nin katı)
 const YEDEK_PARCA = 4 * 1024 * 1024; // yedek yol (Apps Script üzerinden)
-let dogrudan = true;
+const PARCA_SURE = 180 * 1000;       // tek parça en fazla 3 dk: takılan bağlantı sonsuza kadar beklemesin
+// Doğrudan yol bir kez çalıştıysa bir hata geçicidir (mobil veri dalgalanması): yavaş yedek yola KALICI geçilmez.
+// Yalnız tarayıcı Drive'a hiç gönderemiyorsa (ilk parçada başarısız) yedek yol kalıcı olur.
+let dogrudanCalisti = false, dogrudanYok = false;
 
 const b64 = (blob) => new Promise((ok, red) => {
   const fr = new FileReader();
@@ -511,17 +514,42 @@ const b64 = (blob) => new Promise((ok, red) => {
   fr.readAsDataURL(blob);
 });
 
+async function zamanliFetch(url, secenek, sure) {
+  const ac = new AbortController();
+  const z = setTimeout(() => ac.abort(), sure);
+  try { return await fetch(url, {...secenek, signal: ac.signal}); } finally { clearTimeout(z); }
+}
+
+/** Kopan parçadan sonra Drive'ın gerçekte kaç bayt aldığını sorar (okunamazsa null: parça baştan gönderilir). */
+async function alinan(url, file) {
+  try {
+    const r = await zamanliFetch(url, {method: 'PUT', headers: {'Content-Range': `bytes */${file.size}`}}, 20000);
+    if (r.ok) return {bitti: (await r.json()).id};
+    const m = /bytes=0-(\d+)/.exec(r.headers.get('Range') || '');
+    if (r.status === 308) return {bas: m ? Number(m[1]) + 1 : null};
+  } catch (e) {}
+  return {bas: null};
+}
+
 async function parcaGonder(url, file, bas, son) {
-  if (dogrudan) {
-    for (let deneme = 0; deneme < 2; deneme++) {
+  if (!dogrudanYok) {
+    let b = bas;
+    for (let deneme = 0; deneme < 3; deneme++) {
       try {
-        const r = await fetch(url, {method: 'PUT', headers: {'Content-Range': `bytes ${bas}-${son - 1}/${file.size}`}, body: file.slice(bas, son)});
-        if (r.status === 308) return {id: null};
-        if (r.ok) return {id: (await r.json()).id};
+        const r = await zamanliFetch(url, {method: 'PUT', headers: {'Content-Range': `bytes ${b}-${son - 1}/${file.size}`}, body: file.slice(b, son)}, PARCA_SURE);
+        if (r.status === 308) { dogrudanCalisti = true; return {id: null}; }
+        if (r.ok) { dogrudanCalisti = true; return {id: (await r.json()).id}; }
         throw new Error('durum ' + r.status);
-      } catch (e) { await bekle(1500); }
+      } catch (e) {
+        $('gonderNot').textContent = 'Bağlantı yavaşladı, yeniden deneniyor…';
+        await bekle(1500);
+        const d = await alinan(url, file);
+        if (d.bitti) return {id: d.bitti};
+        if (d.bas !== null && d.bas >= bas && d.bas <= son) { if (d.bas === son) return {id: null}; b = d.bas; }
+      }
     }
-    dogrudan = false; // tarayıcı Drive'a doğrudan gönderemiyor: yedek yol
+    if (!dogrudanCalisti) dogrudanYok = true; // tarayıcı Drive'a hiç gönderemiyor: bundan sonra yedek yol
+    else throw new Error('parça gönderilemedi'); // geçici kopma: dosyaYukle bekleyip doğrudan yolla tekrar dener
   }
   let id = null;
   for (let b = bas; b < son; b += YEDEK_PARCA) {
@@ -584,8 +612,15 @@ $('gonder').onclick = async () => {
         $('gonderBaslik').textContent = `Yükleniyor: video ${i + 1} / ${videolar.length}`;
         $('gonderNot').textContent = 'Bu sayfadan çıkma ve ekranı kilitleme.';
         const onceki = biten;
+        const basla = Date.now();
         ids.push(await dosyaYukle(videolar[i].file, isId, i + 1, (n) => {
           $('ilerleme').style.width = `${((onceki + n) / toplam) * 100}%`;
+          // hız + kalan süre: yavaş internette telefon "takıldı" gibi görünmesin
+          const hiz = n / Math.max(1, (Date.now() - basla) / 1000);
+          const kalanSn = (toplam - onceki - n) / Math.max(1, hiz);
+          const mb = (x) => Math.round(x / 1048576);
+          const kalan = kalanSn < 60 ? 'az kaldı' : `~${Math.ceil(kalanSn / 60)} dk kaldı`;
+          $('gonderNot').textContent = `${mb(onceki + n)} / ${mb(toplam)} MB · ${kalan}${dogrudanYok ? ' (yavaş yol)' : ''} · Bu sayfadan çıkma, ekranı kilitleme.`;
         }));
         biten += videolar[i].file.size;
       }
