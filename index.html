@@ -153,7 +153,7 @@
       <div class="kart" id="adim2">
         <div class="adim">Adım 2 / 3</div>
         <h2>Ürün bilgileri</h2>
-        <label class="b" for="sipAd">Sipariş adı <span style="color:var(--gri);font-weight:600">(videoya yazılmaz, yalnız Siparişlerim'de görünür)</span></label>
+        <label class="b" for="sipAd">Kendine not <span style="color:var(--gri);font-weight:600">(videoya yazılmaz, yalnız Siparişlerim'de görünür)</span></label>
         <input id="sipAd" type="text" placeholder="Örn: Leopar takım – gri" maxlength="40">
         <label class="b" for="baslik">Ürün adı <span style="color:var(--gri);font-weight:600">(videoda yazar, boş bırakılabilir)</span></label>
         <input id="baslik" type="text" placeholder="Örn: Kürklü takım" maxlength="40">
@@ -222,12 +222,12 @@
 const API = 'https://script.google.com/macros/s/AKfycbwgVTTsLgJgCmJvQ8YsQUJ3ii_xYpBmWYY5k6js_pRse4XM7rAz7dfsd8cCz0vWKT8dQg/exec';
 const BEDENLER = ['34', '36', '38', '40', '42', '44', '46', '48', '50', '52', '54', '56'];
 const CIKTILAR = [
-  {id: 'net', ad: 'Net', aciklama: 'En sade ve anlaşılır. Fiyat baştan sona ekranda, az kesim.', oneri: true},
+  {id: 'birebir', ad: 'Birebir', aciklama: 'Videonun tamamı, yazılar sabit. Fiyat, beden, Kapıda ödeme · Şeffaf kargo net.', oneri: true},
+  {id: 'net', ad: 'Net', aciklama: 'En sade ve anlaşılır. Fiyat baştan sona ekranda, az kesim.'},
   {id: 'premium', ad: 'Premium', aciklama: 'Butik/lüks his: az kesim, sakin hareket, yazılar hep aynı yerde ve başa değmez.'},
   {id: 'rozet', ad: 'Rozet', aciklama: 'Dönen sarı fiyat rozeti, ürün adı modelin arkasından gelir.'},
   {id: 'vitrin', ad: 'Vitrin', aciklama: 'Daha hareketli; ritme oturan kesimler, KAPIDA ÖDEME açılışı.'},
   {id: 'kareler', ad: 'Kareler', aciklama: 'Reklam görseli için en iyi 10 kare (netleştirilmiş).'},
-  {id: 'birebir', ad: 'Birebir', aciklama: 'Videonun tamamı, yazılar sabit (eski tarz).'},
 ];
 const MUZIKLER = [{id: '1', ad: 'Müzik 1', aciklama: 'Ey Dilo'}, {id: '2', ad: 'Müzik 2', aciklama: ''}, {id: '3', ad: 'Müzik 3', aciklama: ''}];
 const TEMALAR = [
@@ -248,7 +248,7 @@ let hepsiniGoster = false;
 const kayitli = JSON.parse(localStorage.getItem('kokos_son') || '{}');
 const ayar = Object.assign({
   baslik: '', oz: ['', ''], fiyat: '', bedenler: [], bedenEk: '', ust: 'urun', indirim: '',
-  ciktilar: ['net'], muzik: '1', tema: 'beyaz', renk: 'sarı', yerlesim: 'klasik',
+  ciktilar: ['birebir'], muzik: '1', tema: 'beyaz', renk: 'sarı', yerlesim: 'klasik',
 }, kayitli);
 
 /** Teknik / İngilizce hata metinlerini anlaşılır Türkçeye çevirir. */
@@ -449,12 +449,12 @@ function videoCiz() {
 
 // ------------------------------------------------------------------ önizleme: seçilen tarzın gerçek örneği
 // Örnekler gerçek editlerden kısa, sessiz döngüler (ornek/*.mp4). Bir tarza dokununca o tarz oynar.
-const ORNEK = {net: 'ornek/net.mp4', premium: 'ornek/premium.mp4', rozet: 'ornek/rozet.mp4', vitrin: 'ornek/vitrin.mp4', birebir: 'ornek/birebir.mp4', kareler: 'ornek/kareler.jpg'};
+const ORNEK = {birebir: 'ornek/birebir.mp4', net: 'ornek/net.mp4', premium: 'ornek/premium.mp4', rozet: 'ornek/rozet.mp4', vitrin: 'ornek/vitrin.mp4', kareler: 'ornek/kareler.jpg'};
 let onizlemeStil = null;
 function onizlemeVideo() {}
 function onizlemeCiz() {
   const secili = ayar.ciktilar.filter((c) => ORNEK[c]);
-  if (!onizlemeStil || !ORNEK[onizlemeStil]) onizlemeStil = secili[0] || 'net';
+  if (!onizlemeStil || !ORNEK[onizlemeStil]) onizlemeStil = secili[0] || 'birebir';
   const sekmeler = $('onizlemeSekme');
   const liste = Object.keys(ORNEK);
   sekmeler.innerHTML = '';
@@ -912,7 +912,7 @@ function tekrarBaslat(is) {
     baslik: a.baslik || '', oz: [a.ozellik?.[0] || '', a.ozellik?.[1] || ''], fiyat: a.fiyat || '',
     bedenler: (a.beden || '').split('/').filter((b) => BEDENLER.includes(b)),
     bedenEk: (a.beden || '').split('/').filter((b) => b && !BEDENLER.includes(b)).join('/'),
-    ust: a.ust || 'urun', indirim: a.indirim || '', ciktilar: a.ciktilar || ['net'], muzik: a.muzik || '1', tema: a.tema || 'beyaz', renk: a.renk || 'sarı', yerlesim: a.yerlesim || 'klasik',
+    ust: a.ust || 'urun', indirim: a.indirim || '', ciktilar: a.ciktilar || ['birebir'], muzik: a.muzik || '1', tema: a.tema || 'beyaz', renk: a.renk || 'sarı', yerlesim: a.yerlesim || 'klasik',
   });
   videolar = [];
   videoCiz();
