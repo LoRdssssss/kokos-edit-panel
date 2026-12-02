@@ -189,6 +189,8 @@
           <label class="b">Birebir yazı rengi</label>
           <div id="temaSecim"></div>
           <div id="renkKap" class="gizli"><div id="renkler" class="renkler"></div></div>
+          <label class="b">Birebir yerleşim</label>
+          <div id="yerlesimSecim"></div>
         </div>
       </div>
 
@@ -246,7 +248,7 @@ let hepsiniGoster = false;
 const kayitli = JSON.parse(localStorage.getItem('kokos_son') || '{}');
 const ayar = Object.assign({
   baslik: '', oz: ['', ''], fiyat: '', bedenler: [], bedenEk: '', ust: 'urun', indirim: '',
-  ciktilar: ['net'], muzik: '1', tema: 'beyaz', renk: 'sarı',
+  ciktilar: ['net'], muzik: '1', tema: 'beyaz', renk: 'sarı', yerlesim: 'klasik',
 }, kayitli);
 
 /** Teknik / İngilizce hata metinlerini anlaşılır Türkçeye çevirir. */
@@ -365,7 +367,7 @@ function formCiz() {
     };
     bk.appendChild(el);
   });
-  secenekCiz($('ustSecim'), [{id: 'urun', ad: 'Kapıda ödeme · Şeffaf kargo'}, {id: 'indirim', ad: 'İndirim · Sınırlı stok', aciklama: 'Kapıda ödeme · Şeffaf kargo da yazar'}], ayar.ust, false,
+  secenekCiz($('ustSecim'), [{id: 'urun', ad: 'Kapıda ödeme · Şeffaf kargo'}, {id: 'indirim', ad: 'İndirim', aciklama: 'Yalnız gerçek kampanyada (önceki fiyat belgeli). Kapıda ödeme · Şeffaf kargo da yazar'}], ayar.ust, false,
     (id) => { ayar.ust = id; formCiz(); });
   $('indirimKap').classList.toggle('gizli', ayar.ust !== 'indirim');
   // özellikler yalnız Birebir dışı bir tarz seçiliyse sorulur (Birebir özellik yazmaz): daha az alan
@@ -378,6 +380,9 @@ function formCiz() {
   secenekCiz($('muzikSecim'), MUZIKLER, ayar.muzik, false, (id) => { ayar.muzik = id; formCiz(); });
   $('temaKap').classList.toggle('gizli', !ayar.ciktilar.includes('birebir'));
   secenekCiz($('temaSecim'), TEMALAR, ayar.tema, false, (id) => { ayar.tema = id; onizlemeStil = 'birebir'; formCiz(); });
+  secenekCiz($('yerlesimSecim'), [{id: 'klasik', ad: 'Klasik', aciklama: 'Fiyat ve bedenler altta (eski düzen)'},
+    {id: 'guvenli', ad: 'Reklam güvenli', aciklama: 'Fiyat bloğu yukarıda: reklamdaki buton ve açıklama altında kalmaz'}],
+    ayar.yerlesim, false, (id) => { ayar.yerlesim = id; onizlemeStil = 'birebir'; formCiz(); });
   $('renkKap').classList.toggle('gizli', ayar.tema !== 'renk');
   const rk = $('renkler');
   rk.innerHTML = '';
@@ -462,7 +467,7 @@ function onizlemeCiz() {
   });
   const kap = $('onizlemeMedya');
   // Birebir: seçtiğin yazı rengi + üst yazıyla aynı görsel (ornek/birebir_<tema>_<ust>.jpg)
-  const src = onizlemeStil === 'birebir' ? `ornek/birebir_${ayar.tema}_${ayar.ust}.jpg` : ORNEK[onizlemeStil];
+  const src = onizlemeStil === 'birebir' ? `ornek/birebir_${ayar.tema}_${ayar.ust}${ayar.yerlesim === 'guvenli' ? '_guvenli' : ''}.jpg` : ORNEK[onizlemeStil];
   if (kap.dataset.src === src) return; // aynı örnek oynuyorsa yeniden yükleme
   kap.dataset.src = src;
   kap.innerHTML = src.endsWith('.mp4')
@@ -492,7 +497,7 @@ function isNo() {
 function ayarPaketi() {
   return {
     ad: $('sipAd').value.trim(),
-    ciktilar: ayar.ciktilar, muzik: ayar.muzik, tema: ayar.tema, renk: ayar.renk, ust: ayar.ust, indirim: ayar.indirim,
+    ciktilar: ayar.ciktilar, muzik: ayar.muzik, tema: ayar.tema, renk: ayar.renk, ust: ayar.ust, indirim: ayar.indirim, yerlesim: ayar.yerlesim,
     baslik: ayar.baslik, ozellik: ayar.oz.filter(Boolean), fiyat: ayar.fiyat, beden: bedenListesi().join('/'),
   };
 }
@@ -907,7 +912,7 @@ function tekrarBaslat(is) {
     baslik: a.baslik || '', oz: [a.ozellik?.[0] || '', a.ozellik?.[1] || ''], fiyat: a.fiyat || '',
     bedenler: (a.beden || '').split('/').filter((b) => BEDENLER.includes(b)),
     bedenEk: (a.beden || '').split('/').filter((b) => b && !BEDENLER.includes(b)).join('/'),
-    ust: a.ust || 'urun', indirim: a.indirim || '', ciktilar: a.ciktilar || ['net'], muzik: a.muzik || '1', tema: a.tema || 'beyaz', renk: a.renk || 'sarı',
+    ust: a.ust || 'urun', indirim: a.indirim || '', ciktilar: a.ciktilar || ['net'], muzik: a.muzik || '1', tema: a.tema || 'beyaz', renk: a.renk || 'sarı', yerlesim: a.yerlesim || 'klasik',
   });
   videolar = [];
   videoCiz();
