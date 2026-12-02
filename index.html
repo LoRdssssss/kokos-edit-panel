@@ -782,6 +782,40 @@ function androidDugmesi(etiket, liste) {
   const yazi = d.querySelector('.yazi');
   d.onclick = async () => {
     if (d.disabled) return;
+    // Bilgisayar (Chrome/Edge): tarayıcı art arda inişleri sessizce engelliyor → bir klasör seçtirip hepsini
+    // doğrudan oraya yazar (izin sorusu yok). Klasör penceresi dokunuşun hemen ilk adımı olmalı.
+    if (liste.length > 1 && window.showDirectoryPicker && !matchMedia('(pointer: coarse)').matches) {
+      let klasor;
+      // Chrome, İndirilenler/Masaüstü'nün kendisini vermiyor; içinde bir klasör seçilmeli
+      yazi.textContent = 'Klasör seç: İndirilenler içinde "Yeni klasör" aç, onu seç';
+      try {
+        klasor = await window.showDirectoryPicker({id: 'kokos-kareler', mode: 'readwrite', startIn: 'downloads'});
+      } catch (e) {
+        klasor = null;
+        if (e.name === 'AbortError') { yazi.textContent = etiket; return; } // vazgeçti
+      }
+      if (klasor) {
+        d.disabled = true;
+        try {
+          let biten = 0;
+          await Promise.all(liste.map((x) => arkadaCek(x).then(() => {
+            yazi.textContent = `${liste.length} görsel hazırlanıyor… %${Math.round(++biten / liste.length * 100)}`;
+          })));
+          for (const x of liste) {
+            const f = hazirDosya.get(x.id);
+            const yaz = await (await klasor.getFileHandle(f.name, {create: true})).createWritable();
+            await yaz.write(f);
+            await yaz.close();
+          }
+          yazi.textContent = `✓ ${liste.length} görsel "${klasor.name}" klasörüne kaydedildi`;
+        } catch (e) {
+          yazi.textContent = 'Kaydedilemedi, tekrar dokun';
+        }
+        d.classList.add('tamam');
+        setTimeout(() => { yazi.textContent = etiket; d.classList.remove('tamam'); d.disabled = false; }, 9000);
+        return;
+      }
+    }
     d.disabled = true;
     yazi.textContent = liste.length > 1 ? `${liste.length} dosya hazırlanıyor…` : 'İniyor…';
     try {
