@@ -186,9 +186,6 @@
         <label class="b">Müzik</label>
         <div id="muzikSecim"></div>
         <div id="temaKap" class="gizli">
-          <label class="b">Birebir yazı rengi</label>
-          <div id="temaSecim"></div>
-          <div id="renkKap" class="gizli"><div id="renkler" class="renkler"></div></div>
           <label class="b">Birebir yerleşim</label>
           <div id="yerlesimSecim"></div>
         </div>
@@ -250,6 +247,7 @@ const ayar = Object.assign({
   baslik: '', oz: ['', ''], fiyat: '', bedenler: [], bedenEk: '', ust: 'urun', indirim: '',
   ciktilar: ['birebir'], muzik: '1', tema: 'beyaz', renk: 'sarı', yerlesim: 'klasik',
 }, kayitli);
+ayar.tema = 'beyaz'; // 02.12: yazı rengi seçimi kaldırıldı, Birebir her zaman beyaz
 
 /** Teknik / İngilizce hata metinlerini anlaşılır Türkçeye çevirir. */
 function anlasilir(m) {
@@ -379,21 +377,9 @@ function formCiz() {
   });
   secenekCiz($('muzikSecim'), MUZIKLER, ayar.muzik, false, (id) => { ayar.muzik = id; formCiz(); });
   $('temaKap').classList.toggle('gizli', !ayar.ciktilar.includes('birebir'));
-  secenekCiz($('temaSecim'), TEMALAR, ayar.tema, false, (id) => { ayar.tema = id; onizlemeStil = 'birebir'; formCiz(); });
   secenekCiz($('yerlesimSecim'), [{id: 'klasik', ad: 'Klasik', aciklama: 'Fiyat ve bedenler altta (eski düzen)'},
     {id: 'guvenli', ad: 'Reklam güvenli', aciklama: 'Fiyat bloğu yukarıda: reklamdaki buton ve açıklama altında kalmaz'}],
     ayar.yerlesim, false, (id) => { ayar.yerlesim = id; onizlemeStil = 'birebir'; formCiz(); });
-  $('renkKap').classList.toggle('gizli', ayar.tema !== 'renk');
-  const rk = $('renkler');
-  rk.innerHTML = '';
-  Object.entries(RENKLER).forEach(([ad, hex]) => {
-    const el = document.createElement('button');
-    el.className = 'renk' + (ayar.renk === ad ? ' secili' : '');
-    el.style.background = hex;
-    el.title = ad;
-    el.onclick = () => { ayar.renk = ad; formCiz(); };
-    rk.appendChild(el);
-  });
   oku();
 }
 
@@ -477,7 +463,7 @@ function onizlemeCiz() {
   if (v) v.play().catch(() => {});
   $('onizlemeNot').textContent = (onizlemeStil === 'birebir' ? BIREBIR_NOT() : ONIZLEME_NOT[onizlemeStil]) || '';
 }
-const BIREBIR_NOT = () => `Birebir · ${(TEMALAR.find((t) => t.id === ayar.tema) || {}).ad || ''}: yazı rengi ve üst yazı seçtiğin gibi çıkar. Video ayakta tam boy planla başlar.`;
+const BIREBIR_NOT = () => 'Birebir: beyaz yazı, siyah kontur. Üst yazı seçtiğin gibi çıkar. Video ayakta tam boy planla başlar.';
 const ONIZLEME_NOT = {
   net: 'Net: en sade. Ürün adı, fiyat ve bedenler baştan sona ekranda.',
   premium: 'Premium: 4 sn kesimsiz tam boy açılış, uzun sakin planlar; tüm yazılar altta tek yerde.',
@@ -912,7 +898,7 @@ function tekrarBaslat(is) {
     baslik: a.baslik || '', oz: [a.ozellik?.[0] || '', a.ozellik?.[1] || ''], fiyat: a.fiyat || '',
     bedenler: (a.beden || '').split('/').filter((b) => BEDENLER.includes(b)),
     bedenEk: (a.beden || '').split('/').filter((b) => b && !BEDENLER.includes(b)).join('/'),
-    ust: a.ust || 'urun', indirim: a.indirim || '', ciktilar: a.ciktilar || ['birebir'], muzik: a.muzik || '1', tema: a.tema || 'beyaz', renk: a.renk || 'sarı', yerlesim: a.yerlesim || 'klasik',
+    ust: a.ust || 'urun', indirim: a.indirim || '', ciktilar: a.ciktilar || ['birebir'], muzik: a.muzik || '1', tema: 'beyaz', renk: a.renk || 'sarı', yerlesim: a.yerlesim || 'klasik',
   });
   videolar = [];
   videoCiz();
