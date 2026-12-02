@@ -733,14 +733,29 @@ async function dosyaCek(id, ad, tip, ilerle) {
   return new File(parcalar, ad, {type: tip});
 }
 
-/** Android: Drive dosyası doğrudan iner (önizleme sayfası açılmaz); Galeri / Google Foto "İndirilenler"de gösterir. */
-async function dogrudanIndir(liste) {
-  for (const x of liste) {
+/** Android / bilgisayar: Drive dosyası doğrudan iner (önizleme sayfası açılmaz); Galeri "İndirilenler"de gösterir.
+ *  Tek dosya: Drive bağlantısına tıklama. Çok dosya: eskiden hepsi aynı pencerede Drive'a yönlendiriliyordu;
+ *  Drive cevap vermeden gelen her yeni indirme öncekini iptal ediyor, yalnız 1 dosya iniyordu. Artık her dosya
+ *  Apps Script üzerinden çekilir (iPhone'daki gibi) ve sayfadan ayrı ayrı kaydedilir — inişler birbirini kesmez. */
+async function dogrudanIndir(liste, ilerle = () => {}) {
+  if (liste.length === 1) {
     const a = document.createElement('a');
-    a.href = dosyaAdresi(x.id);
+    a.href = dosyaAdresi(liste[0].id);
     a.rel = 'noopener';
     document.body.appendChild(a); a.click(); a.remove();
-    await bekle(700); // tarayıcı art arda inişleri yutmasın
+    return;
+  }
+  let biten = 0;
+  await Promise.all(liste.map((x) => arkadaCek(x).then(() => ilerle(++biten / liste.length))));
+  for (const x of liste) {
+    const f = hazirDosya.get(x.id);
+    const url = URL.createObjectURL(f);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    await bekle(350);
   }
 }
 
@@ -768,11 +783,19 @@ function androidDugmesi(etiket, liste) {
   d.onclick = async () => {
     if (d.disabled) return;
     d.disabled = true;
-    yazi.textContent = liste.length > 1 ? `${liste.length} dosya iniyor…` : 'İniyor…';
-    await dogrudanIndir(liste);
-    yazi.textContent = '✓ İndiriliyor — bildirimden takip et, Galeri\'de görünür';
+    yazi.textContent = liste.length > 1 ? `${liste.length} dosya hazırlanıyor…` : 'İniyor…';
+    try {
+      await dogrudanIndir(liste, (o) => { yazi.textContent = `${liste.length} dosya hazırlanıyor… %${Math.round(o * 100)}`; });
+    } catch (e) {
+      yazi.textContent = 'İndirilemedi, tekrar dokun';
+      d.disabled = false;
+      return;
+    }
+    yazi.textContent = liste.length > 1
+      ? '✓ İniyor — tarayıcı "birden çok dosya" izni sorarsa İzin ver de'
+      : '✓ İndiriliyor — bildirimden takip et, Galeri\'de görünür';
     d.classList.add('tamam');
-    setTimeout(() => { yazi.textContent = etiket; d.classList.remove('tamam'); d.disabled = false; }, 7000);
+    setTimeout(() => { yazi.textContent = etiket; d.classList.remove('tamam'); d.disabled = false; }, 9000);
   };
   return d;
 }
