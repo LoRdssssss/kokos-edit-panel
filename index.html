@@ -220,6 +220,7 @@ const API = 'https://script.google.com/macros/s/AKfycbwgVTTsLgJgCmJvQ8YsQUJ3ii_x
 const BEDENLER = ['34', '36', '38', '40', '42', '44', '46', '48', '50', '52', '54', '56'];
 const CIKTILAR = [
   {id: 'birebir', ad: 'Birebir', aciklama: 'Videonun tamamı, yazılar sabit. Fiyat, beden, Kapıda ödeme · Şeffaf kargo net.', oneri: true},
+  {id: 'plus', ad: 'Plus', aciklama: 'Birebir\'in aynısı, yeni yazı tasarımı: yeşil tik, şampanya "Kargo bedava", yumuşak gölge. Yazılar yüze binmez.'},
   {id: 'net', ad: 'Net', aciklama: 'En sade ve anlaşılır. Fiyat baştan sona ekranda, az kesim.'},
   {id: 'premium', ad: 'Premium', aciklama: 'Butik/lüks his: az kesim, sakin hareket, yazılar hep aynı yerde ve başa değmez.'},
   {id: 'rozet', ad: 'Rozet', aciklama: 'Dönen sarı fiyat rozeti, ürün adı modelin arkasından gelir.'},
@@ -376,7 +377,7 @@ function formCiz() {
     formCiz();
   });
   secenekCiz($('muzikSecim'), MUZIKLER, ayar.muzik, false, (id) => { ayar.muzik = id; formCiz(); });
-  $('temaKap').classList.toggle('gizli', !ayar.ciktilar.includes('birebir'));
+  $('temaKap').classList.toggle('gizli', !ayar.ciktilar.some((c) => ['birebir', 'plus'].includes(c)));
   secenekCiz($('yerlesimSecim'), [{id: 'klasik', ad: 'Klasik', aciklama: 'Fiyat ve bedenler altta (eski düzen)'},
     {id: 'guvenli', ad: 'Reklam güvenli', aciklama: 'Fiyat bloğu yukarıda: reklamdaki buton ve açıklama altında kalmaz'}],
     ayar.yerlesim, false, (id) => { ayar.yerlesim = id; onizlemeStil = 'birebir'; formCiz(); });
@@ -435,7 +436,7 @@ function videoCiz() {
 
 // ------------------------------------------------------------------ önizleme: seçilen tarzın gerçek örneği
 // Örnekler gerçek editlerden kısa, sessiz döngüler (ornek/*.mp4). Bir tarza dokununca o tarz oynar.
-const ORNEK = {birebir: 'ornek/birebir.mp4', net: 'ornek/net.mp4', premium: 'ornek/premium.mp4', rozet: 'ornek/rozet.mp4', vitrin: 'ornek/vitrin.mp4', kareler: 'ornek/kareler.jpg'};
+const ORNEK = {birebir: 'ornek/birebir.mp4', plus: 'ornek/plus.mp4', net: 'ornek/net.mp4', premium: 'ornek/premium.mp4', rozet: 'ornek/rozet.mp4', vitrin: 'ornek/vitrin.mp4', kareler: 'ornek/kareler.jpg'};
 let onizlemeStil = null;
 function onizlemeVideo() {}
 function onizlemeCiz() {
@@ -470,6 +471,7 @@ const ONIZLEME_NOT = {
   rozet: 'Rozet: dönen sarı fiyat rozeti, ürün adı modelin arkasından gelir.',
   vitrin: 'Vitrin: hareketli kesimler, dönen güven etiketi, tek fiyat kartı, sonda sipariş çağrısı.',
   birebir: 'Birebir: videonun tamamı, yazılar sabit (senin eski tarzın).',
+  plus: 'Plus: Birebir ile aynı kurgu ve yerler; yeni yazı tasarımı, fiyat açılışta bir kez oturur, yazılar yüze binmez.',
   kareler: 'Kareler: reklam görseli için videodan en net 10 kare (yazısız).',
 };
 
@@ -640,7 +642,7 @@ $('gonder').onclick = async () => {
 };
 
 // ------------------------------------------------------------------ siparişlerim
-const AD = {net: 'Net', premium: 'Premium', rozet: 'Rozet', vitrin: 'Vitrin', kareler: 'Kareler', birebir: 'Birebir', story: 'Story kareleri (yazısız)'};
+const AD = {net: 'Net', premium: 'Premium', rozet: 'Rozet', vitrin: 'Vitrin', kareler: 'Kareler', birebir: 'Birebir', plus: 'Plus', story: 'Story kareleri (yazısız)'};
 let islerZaman = null;
 
 $('hepsiSecenek').onclick = () => {
