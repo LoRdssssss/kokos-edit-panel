@@ -169,7 +169,7 @@
         <label class="b">Bedenler</label>
         <div id="bedenler" class="cipler"></div>
         <div style="height:8px"></div>
-        <input id="bedenEk" type="text" placeholder="Başka beden (örn: S/M/L ya da Standart)" maxlength="30">
+        <input id="bedenEk" type="text" placeholder="Başka beden (örn: Standart)" maxlength="30">
         <label class="b">Üst yazı</label>
         <div id="ustSecim"></div>
         <div id="indirimKap" class="gizli"><div style="height:8px"></div><input id="indirim" type="text" placeholder="İndirim başlığı (örn: %20 İndirim)" maxlength="30"></div>
@@ -217,18 +217,16 @@
 <script>
 // ------------------------------------------------------------------ ayar
 const API = 'https://script.google.com/macros/s/AKfycbwgVTTsLgJgCmJvQ8YsQUJ3ii_xYpBmWYY5k6js_pRse4XM7rAz7dfsd8cCz0vWKT8dQg/exec';
-const BEDENLER = ['34', '36', '38', '40', '42', '44', '46', '48', '50', '52', '54', '56'];
+const BEDENLER = ['36', '38', '40', '42', '44', '46', '48', '50'];
 const CIKTILAR = [
   {id: 'birebir', ad: 'Birebir', aciklama: 'Videonun tamamı, yazılar sabit. Fiyat, beden, Kapıda ödeme · Şeffaf kargo net.', oneri: true},
   {id: 'plus', ad: 'Plus', aciklama: 'Birebir\'in aynısı, yeni yazı tasarımı: yeşil tik, şampanya "Kargo bedava", yumuşak gölge. Yazılar yüze binmez.'},
-  {id: 'net', ad: 'Net', aciklama: 'En sade ve anlaşılır. Fiyat baştan sona ekranda, az kesim.'},
-  {id: 'premium', ad: 'Premium', aciklama: 'Butik/lüks his: az kesim, sakin hareket, yazılar hep aynı yerde ve başa değmez.'},
   {id: 'rozet', ad: 'Rozet', aciklama: 'Dönen sarı fiyat rozeti, ürün adı modelin arkasından gelir.'},
-  {id: 'vitrin', ad: 'Vitrin', aciklama: 'Daha hareketli; ritme oturan kesimler, KAPIDA ÖDEME açılışı.'},
   {id: 'kareler', ad: 'Kareler', aciklama: 'Reklam görseli için en iyi 10 kare (netleştirilmiş).'},
 ];
 const MUZIKLER = [{id: '1', ad: 'Müzik 1', aciklama: 'Ey Dilo'}, {id: '2', ad: 'Müzik 2', aciklama: ''}, {id: '3', ad: 'Müzik 3', aciklama: ''},
   {id: '4', ad: 'Müzik 4', aciklama: ''},
+  {id: '5', ad: 'Müzik 5', aciklama: 'tralala'},
   {id: 'yok', ad: 'Müziksiz – kendi sesim', aciklama: 'Birebir ve Plus’ta sessizlikler kesilir, kadraj değişir.'}];
 const TEMALAR = [
   {id: 'beyaz', ad: 'Beyaz'}, {id: 'siyah', ad: 'Siyah'}, {id: 'beyaz-kutu', ad: 'Beyaz, bedenler kutuda'},
@@ -251,6 +249,10 @@ const ayar = Object.assign({
   ciktilar: ['birebir'], muzik: '1', tema: 'beyaz', renk: 'sarı', yerlesim: 'klasik',
 }, kayitli);
 ayar.tema = 'beyaz'; // 02.12: yazı rengi seçimi kaldırıldı, Birebir her zaman beyaz
+ayar.bedenler = (ayar.bedenler || []).filter((b) => BEDENLER.includes(b));
+ayar.ciktilar = (ayar.ciktilar || []).filter((c) => CIKTILAR.some((x) => x.id === c));
+if (!ayar.ciktilar.length) ayar.ciktilar = ['birebir'];
+if (!MUZIKLER.some((m) => m.id === ayar.muzik)) ayar.muzik = '1';
 
 /** Teknik / İngilizce hata metinlerini anlaşılır Türkçeye çevirir. */
 function anlasilir(m) {
@@ -372,7 +374,7 @@ function formCiz() {
     (id) => { ayar.ust = id; formCiz(); });
   $('indirimKap').classList.toggle('gizli', ayar.ust !== 'indirim');
   // özellikler yalnız Birebir dışı bir tarz seçiliyse sorulur (Birebir özellik yazmaz): daha az alan
-  $('ozKap').classList.toggle('gizli', !ayar.ciktilar.some((c) => ['net', 'premium', 'rozet', 'vitrin'].includes(c)));
+  $('ozKap').classList.toggle('gizli', !ayar.ciktilar.some((c) => ['rozet'].includes(c)));
   secenekCiz($('ciktiSecim'), CIKTILAR, ayar.ciktilar, true, (id) => {
     ayar.ciktilar = ayar.ciktilar.includes(id) ? ayar.ciktilar.filter((x) => x !== id) : [...ayar.ciktilar, id];
     onizlemeStil = id; // dokunulan tarzın örneği hemen oynar
@@ -439,7 +441,7 @@ function videoCiz() {
 
 // ------------------------------------------------------------------ önizleme: seçilen tarzın gerçek örneği
 // Örnekler gerçek editlerden kısa, sessiz döngüler (ornek/*.mp4). Bir tarza dokununca o tarz oynar.
-const ORNEK = {birebir: 'ornek/birebir.mp4', plus: 'ornek/plus.mp4', net: 'ornek/net.mp4', premium: 'ornek/premium.mp4', rozet: 'ornek/rozet.mp4', vitrin: 'ornek/vitrin.mp4', kareler: 'ornek/kareler.jpg'};
+const ORNEK = {birebir: 'ornek/birebir.mp4', plus: 'ornek/plus.mp4', rozet: 'ornek/rozet.mp4', kareler: 'ornek/kareler.jpg'};
 let onizlemeStil = null;
 function onizlemeVideo() {}
 function onizlemeCiz() {
@@ -469,10 +471,7 @@ function onizlemeCiz() {
 }
 const BIREBIR_NOT = () => 'Birebir: beyaz yazı, siyah kontur. Üst yazı seçtiğin gibi çıkar. Video ayakta tam boy planla başlar.';
 const ONIZLEME_NOT = {
-  net: 'Net: en sade. Ürün adı, fiyat ve bedenler baştan sona ekranda.',
-  premium: 'Premium: 4 sn kesimsiz tam boy açılış, uzun sakin planlar; tüm yazılar altta tek yerde.',
   rozet: 'Rozet: dönen sarı fiyat rozeti, ürün adı modelin arkasından gelir.',
-  vitrin: 'Vitrin: hareketli kesimler, dönen güven etiketi, tek fiyat kartı, sonda sipariş çağrısı.',
   birebir: 'Birebir: videonun tamamı, yazılar sabit (senin eski tarzın).',
   plus: 'Plus: Birebir ile aynı kurgu ve yerler; yeni yazı tasarımı, fiyat açılışta bir kez oturur, yazılar yüze binmez.',
   kareler: 'Kareler: reklam görseli için videodan en net 10 kare (yazısız).',
@@ -956,11 +955,13 @@ function isKarti(is, pc) {
 function tekrarBaslat(is) {
   const a = is.ayarlar;
   tekrarIs = is.isId;
+  const gecerliCiktilar = (a.ciktilar || []).filter((c) => CIKTILAR.some((x) => x.id === c));
   Object.assign(ayar, {
     baslik: a.baslik || '', oz: [a.ozellik?.[0] || '', a.ozellik?.[1] || ''], fiyat: a.fiyat || '',
     bedenler: (a.beden || '').split('/').filter((b) => BEDENLER.includes(b)),
     bedenEk: (a.beden || '').split('/').filter((b) => b && !BEDENLER.includes(b)).join('/'),
-    ust: a.ust || 'urun', indirim: a.indirim || '', ciktilar: a.ciktilar || ['birebir'], muzik: a.muzik || '1', tema: 'beyaz', renk: a.renk || 'sarı', yerlesim: a.yerlesim || 'klasik',
+    ust: a.ust || 'urun', indirim: a.indirim || '', ciktilar: gecerliCiktilar.length ? gecerliCiktilar : ['birebir'],
+    muzik: MUZIKLER.some((m) => m.id === a.muzik) ? a.muzik : '1', tema: 'beyaz', renk: a.renk || 'sarı', yerlesim: a.yerlesim || 'klasik',
   });
   videolar = [];
   videoCiz();
