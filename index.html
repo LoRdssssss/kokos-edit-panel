@@ -227,7 +227,9 @@ const CIKTILAR = [
   {id: 'vitrin', ad: 'Vitrin', aciklama: 'Daha hareketli; ritme oturan kesimler, KAPIDA ÖDEME açılışı.'},
   {id: 'kareler', ad: 'Kareler', aciklama: 'Reklam görseli için en iyi 10 kare (netleştirilmiş).'},
 ];
-const MUZIKLER = [{id: '1', ad: 'Müzik 1', aciklama: 'Ey Dilo'}, {id: '2', ad: 'Müzik 2', aciklama: ''}, {id: '3', ad: 'Müzik 3', aciklama: ''}];
+const MUZIKLER = [{id: '1', ad: 'Müzik 1', aciklama: 'Ey Dilo'}, {id: '2', ad: 'Müzik 2', aciklama: ''}, {id: '3', ad: 'Müzik 3', aciklama: ''},
+  {id: '4', ad: 'Müzik 4', aciklama: ''},
+  {id: 'yok', ad: 'Müziksiz – kendi sesim', aciklama: 'Birebir ve Plus’ta sessizlikler kesilir, kadraj değişir.'}];
 const TEMALAR = [
   {id: 'beyaz', ad: 'Beyaz'}, {id: 'siyah', ad: 'Siyah'}, {id: 'beyaz-kutu', ad: 'Beyaz, bedenler kutuda'},
   {id: 'siyah-kutu', ad: 'Siyah, bedenler kutuda'}, {id: 'renk', ad: 'Fiyat renkli'},
@@ -392,10 +394,11 @@ function oku() {
   ayar.indirim = $('indirim').value.trim();
   $('baslikUyari').classList.toggle('gizli', ayar.baslik.length <= 16);
   localStorage.setItem('kokos_son', JSON.stringify(ayar));
-  const hazir = (tekrarIs || videolar.length) && ayar.fiyat && bedenListesi().length && ayar.ciktilar.length && !yukleniyor;
+  const uyumsuz = ayar.muzik === 'yok' && ayar.ciktilar.some(c => !['birebir', 'plus', 'kareler'].includes(c));
+  const hazir = !uyumsuz && (tekrarIs || videolar.length) && ayar.fiyat && bedenListesi().length && ayar.ciktilar.length && !yukleniyor;
   $('gonder').disabled = !hazir;
   $('gonder').textContent = !videolar.length && !tekrarIs ? 'Önce video seç' : !ayar.fiyat ? 'Fiyatı yaz' :
-    !bedenListesi().length ? 'Beden seç' : !ayar.ciktilar.length ? 'Çıktı seç' : 'Gönder';
+    !bedenListesi().length ? 'Beden seç' : !ayar.ciktilar.length ? 'Çıktı seç' : uyumsuz ? 'Yalnız Birebir veya Plus seç' : 'Gönder';
   onizlemeCiz();
 }
 
